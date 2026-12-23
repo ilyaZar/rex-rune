@@ -256,6 +256,12 @@ without default features.
   At `b6370e54`, [#7328](https://github.com/anomalyco/rune/pull/7328) reads
   `live_only` before merging a handler's `Tx` and strips its motion; the
   snapshot's initializer and field are unchanged.
+- **Whole frames on discrete GPUs:** `src/render/gpu_loss/gpu.rs` reports a
+  discrete GPU as an adapter that draws whole frames, as `RUNE_WHOLE_FRAMES=1`
+  does for every adapter. Working out what changed takes longer there than
+  drawing it, most of all while a divider moves. Upstream
+  [#10186](https://github.com/anomalyco/rune/pull/10186) turns partial damage
+  off for the same adapters; drop this patch with a Rune bump that has it.
 - **Presentation override:** upstream [#2681](https://github.com/anomalyco/rune/pull/2681)
   chooses Mailbox when a frame-callback-paced Wayland surface advertises it,
   including paced overlays, and AutoVsync otherwise by default. Rune's
