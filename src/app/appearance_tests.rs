@@ -54,6 +54,7 @@ fn chrome_picker_refreshes_both_file_sources_and_follows_their_terminal_colours(
     ws.theme_dirs = ThemeDirs {
         user: Some(ghostty.clone()),
         system: vec![],
+        desktop: vec![],
     };
     ws.settings.terminal_theme = TerminalThemeChoice::FollowChrome;
     ws.term_theme = Some(TerminalTheme::midnight());
@@ -241,6 +242,7 @@ fn system_appearance_switches_palette_and_pair_in_the_same_frame() {
     ws.theme_dirs = ThemeDirs {
         user: None,
         system: vec![],
+        desktop: vec![],
     };
     let rx = capture_host(&mut ws, 0);
     ws.set_chrome(
@@ -358,6 +360,7 @@ fn chrome_appearance_draws_at_normal_and_minimum_size() {
         ws.theme_dirs = ThemeDirs {
             user: Some(ghostty),
             system: vec![],
+            desktop: vec![],
         };
         ws.chrome.library = rex_rune::chrome_theme::ThemeLibrary::scan(&dir, &ws.theme_dirs);
         ws.settings.chrome_theme = ChromeTheme::from_id("custom:quiet");
@@ -391,6 +394,7 @@ fn following(desktop: crate::app::platform::appearance::Desktop) -> Runtime<Work
     ws.theme_dirs = ThemeDirs {
         user: None,
         system: vec![],
+        desktop: vec![],
     };
     ws.settings.match_system_appearance = true;
     ws.chrome.desktop = desktop;

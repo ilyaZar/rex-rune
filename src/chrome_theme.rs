@@ -31,7 +31,7 @@ impl ChromeTheme {
         &self.0
     }
     pub fn from_id(id: &str) -> Self {
-        if ["custom:", "ghostty:"]
+        if ["custom:", "desktop:", "ghostty:"]
             .iter()
             .any(|prefix| id.strip_prefix(prefix).is_some_and(valid_name))
         {
@@ -143,6 +143,10 @@ impl ThemeLibrary {
             }
             let imported = if let Some(stem) = id.id().strip_prefix("custom:") {
                 custom::scan(dir, Some(stem)).next().map(|(_, theme)| theme)
+            } else if let Some(name) = id.id().strip_prefix("desktop:") {
+                ghostty
+                    .load_desktop(name)
+                    .map(|term| ghostty_theme(name, term))
             } else if let Some(name) = id.id().strip_prefix("ghostty:") {
                 ghostty
                     .load(name)
@@ -161,6 +165,12 @@ impl ThemeLibrary {
     pub fn scan(dir: &Path, ghostty: &ThemeDirs) -> Self {
         let mut custom: Vec<_> = custom::scan(dir, None).collect();
         custom.sort_by_cached_key(|(id, theme)| (theme.name.to_lowercase(), id.id().to_owned()));
+        custom.extend(ghostty.desktop.iter().filter_map(|(name, _)| {
+            Some((
+                ChromeTheme::from_id(&format!("desktop:{name}")),
+                ghostty_theme(name, ghostty.load_desktop(name)?),
+            ))
+        }));
         custom.extend(ghostty.read_all().into_iter().map(|(info, term)| {
             (
                 ChromeTheme::from_id(&format!("ghostty:{}", info.name)),
@@ -168,6 +178,18 @@ impl ThemeLibrary {
             )
         }));
         Self(custom)
+    }
+
+    /// Read `id`'s file again. One that is gone or unreadable, as while a desktop swaps its
+    /// theme, keeps the colours it had.
+    pub fn reload(&mut self, dir: &Path, ghostty: &ThemeDirs, id: &ChromeTheme) {
+        let Some(read) = Self::selected(dir, ghostty, &[id]).0.pop() else {
+            return;
+        };
+        match self.0.iter_mut().find(|(known, _)| known == id) {
+            Some(known) => *known = read,
+            None => self.0.push(read),
+        }
     }
 
     /// Missing imports use Midnight without writing over the saved choice.
@@ -187,8 +209,14 @@ impl ThemeLibrary {
     pub fn entries(&self) -> impl Iterator<Item = (&'static str, &ChromeTheme, &ResolvedTheme)> {
         self.0
             .iter()
-            .filter(|(id, _)| id.id().starts_with("custom:"))
-            .map(|(id, theme)| ("Custom", id, theme))
+            .filter(|(id, _)| id.id().starts_with("desktop:"))
+            .map(|(id, theme)| ("Desktop", id, theme))
+            .chain(
+                self.0
+                    .iter()
+                    .filter(|(id, _)| id.id().starts_with("custom:"))
+                    .map(|(id, theme)| ("Custom", id, theme)),
+            )
             .chain(
                 BUILTINS
                     .iter()

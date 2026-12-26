@@ -703,6 +703,13 @@ themes have the same stem, the first filename in sort order wins. Invalid
 files and files over 256 KiB are skipped; symlinks to readable regular files
 are allowed. A direct Ghostty choice is saved as `ghostty:<filename>`.
 Missing imports fall back to Midnight without erasing the saved ID.
+While an imported theme is in use, its file is read again every second, so an edit shows
+without reopening the picker.
+
+**Desktop theme.** Where the desktop keeps its current colours in a Ghostty file, the picker
+lists it first under **Desktop**, saved as `desktop:<name>`, and the app follows the
+desktop's theme changes. A new install starts with it. Omarchy is the only one known so far
+(`$XDG_STATE_HOME/omarchy/current/theme/ghostty.conf`).
 
 Terminal themes (Settings → Terminal → Theme). **Follow server**, the default,
 declares nothing and shows whatever colours the server has, as long as this client

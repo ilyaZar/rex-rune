@@ -152,6 +152,15 @@ pub fn legacy_bases() -> Vec<PathBuf> {
     }
 }
 
+/// Ghostty files in which a desktop keeps its current theme, by the desktop's name. One that
+/// is not there is not offered, so another desktop only needs its own line here.
+pub fn desktop_themes() -> Vec<(&'static str, PathBuf)> {
+    vec![(
+        "Omarchy",
+        state_base().join("omarchy/current/theme/ghostty.conf"),
+    )]
+}
+
 /// Ghostty's own themes where they are not under a data folder: on macOS, inside the app.
 /// Empty elsewhere, and when Ghostty is not installed there.
 pub fn ghostty_app_themes() -> Option<PathBuf> {

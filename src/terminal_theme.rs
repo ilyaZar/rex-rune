@@ -144,6 +144,8 @@ pub use crate::color::is_light;
 pub struct ThemeDirs {
     pub user: Option<PathBuf>,
     pub system: Vec<PathBuf>,
+    /// Files that hold a desktop's current theme, by the desktop's name.
+    pub desktop: Vec<(&'static str, PathBuf)>,
 }
 
 impl ThemeDirs {
@@ -154,6 +156,7 @@ impl ThemeDirs {
         // Last: an explicit `GHOSTTY_RESOURCES_DIR` and the data folders come first.
         dirs.system
             .extend(crate::platform::dirs::ghostty_app_themes());
+        dirs.desktop = crate::platform::dirs::desktop_themes();
         dirs
     }
 
@@ -173,7 +176,11 @@ impl ThemeDirs {
                 .filter(|dir| dir.is_absolute())
                 .map(|dir| dir.join("ghostty/themes")),
         );
-        Self { user, system }
+        Self {
+            user,
+            system,
+            desktop: Vec::new(),
+        }
     }
 
     fn all(&self) -> impl Iterator<Item = (&Path, bool)> {
@@ -230,6 +237,12 @@ impl ThemeDirs {
             }
         }
         bail!("Theme “{name}” not found")
+    }
+
+    /// The colours `desktop` uses now, where it keeps a theme file.
+    pub fn load_desktop(&self, desktop: &str) -> Option<TerminalTheme> {
+        let (name, path) = self.desktop.iter().find(|(name, _)| *name == desktop)?;
+        TerminalTheme::parse(name, &read_theme_file(path)?).ok()
     }
 
     /// The theme a setting declares under `chrome`: none for Follow server, no colours for
@@ -402,6 +415,7 @@ selection-foreground = #1e1e2e
         let dirs = ThemeDirs {
             user: Some(user.clone()),
             system: vec![system.clone(), root.join("missing")],
+            desktop: vec![],
         };
 
         assert_eq!(dirs.load("Shared").unwrap().background, Some(0xffffff));
@@ -448,6 +462,7 @@ selection-foreground = #1e1e2e
         let dirs = ThemeDirs {
             user: None,
             system: vec![],
+            desktop: vec![],
         };
         for chrome in ChromeTheme::all() {
             let builtin = paired(&chrome);

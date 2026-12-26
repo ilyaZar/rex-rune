@@ -12,7 +12,14 @@ use rex_rune::{
     terminal_theme::ThemeDirs,
 };
 use rune::Tx;
-use std::{path::Path, sync::Arc};
+use std::{
+    path::Path,
+    sync::Arc,
+    time::{Duration, Instant},
+};
+
+/// How often the file of an imported theme in use is read again.
+const THEME_FILE_POLL: Duration = Duration::from_secs(1);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ChromeSlot {
@@ -46,6 +53,7 @@ pub struct ChromeState {
     /// What the desktop itself said. Where it states no preference Rune still answers dark;
     /// following the system then draws light instead.
     pub desktop: Desktop,
+    next_read: Option<Instant>,
 }
 
 impl ChromeState {
@@ -69,6 +77,7 @@ impl ChromeState {
             palette,
             system_dark,
             desktop,
+            next_read: None,
         }
     }
 
@@ -86,6 +95,17 @@ impl ChromeState {
 
     pub fn waiting_for_system(&self, settings: &Settings) -> bool {
         settings.match_system_appearance && self.system_dark.is_none()
+    }
+}
+
+/// A new install starts in the desktop's own colours, where the desktop keeps a theme file.
+pub fn start_with_desktop_theme(settings: &mut Settings, dirs: &ThemeDirs) {
+    let mut desktops = dirs.desktop.iter().map(|(name, _)| *name);
+    if let Some(name) = desktops.find(|name| dirs.load_desktop(name).is_some()) {
+        let theme = ChromeTheme::from_id(&format!("desktop:{name}"));
+        settings.light_chrome_theme = theme.clone();
+        settings.dark_chrome_theme = theme;
+        settings.terminal_theme = TerminalThemeChoice::FollowChrome;
     }
 }
 
@@ -138,6 +158,27 @@ impl Workspace {
             ));
         }
         changed
+    }
+
+    /// Follow the file of an imported theme, so a desktop's theme change or an edit shows
+    /// without a restart. Built-in themes schedule no wake.
+    pub fn poll_theme_file(&mut self, now: Instant, tx: &mut Tx) -> bool {
+        let chosen = self.current_chrome_slot().chosen(&self.settings);
+        if chosen.builtin_preset().is_some() {
+            return false;
+        }
+        if let Some(next) = self.chrome.next_read.filter(|&next| now < next) {
+            tx.wake_after(next - now);
+            return false;
+        }
+        self.chrome.next_read = Some(now + THEME_FILE_POLL);
+        tx.wake_after(THEME_FILE_POLL);
+        self.chrome.library.reload(
+            &themes_dir_for(&self.settings_path),
+            &self.theme_dirs,
+            chosen,
+        );
+        self.sync_chrome(tx)
     }
 
     pub fn toggle_system_appearance(&mut self, tx: &mut Tx) {

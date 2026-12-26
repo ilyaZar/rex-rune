@@ -92,6 +92,7 @@ fn dirs() -> ThemeDirs {
     ThemeDirs {
         user: None,
         system: vec![],
+        desktop: vec![],
     }
 }
 
